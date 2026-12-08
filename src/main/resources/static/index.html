@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<title>Convertor Temperatură Cloud-Native</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  margin: 40px;
+  background-color: #f4f4f9;
+  color: #333;
+}
+.card {
+  background: #fff;
+  padding: 20px;
+  border-radius: 8px;
+  box-shadow: 0 0 10px rgba(0,0,0,0.1);
+  max-width: 600px;
+  margin: 20px auto;
+}
+input, button {
+  padding: 10px;
+  margin: 5px 0;
+  font-size: 16px;
+}
+.form-group {
+  margin-bottom: 15px;
+}
+input[type="text"], input[type="number"] {
+  width: 100%;
+  box-sizing: border-box;
+}
+</style>
+</head>
+<body>
+<div class="card">
+  <h2>Convertor Celsius - Fahrenheit (Spring Boot)</h2>
+  <div class="form-group">
+    <label for="celsius">Valoare în Celsius (°C):</label>
+    <input type="number" id="celsius" placeholder="Introdu gradele Celsius...">
+  </div>
+  <div class="form-group">
+    <label for="fahrenheit">Rezultat în Fahrenheit (°F):</label>
+    <input type="text" id="fahrenheit" readonly placeholder="Răspunsul de la server...">
+  </div>
+  <button type="button" onclick="actionPerformedConvert()">Convert pe Server (Java)</button>
+  <button type="button" onclick="actionPerformedClear()">Șterge</button>
+</div>
+
+<div class="card" style="text-align: center;">
+  <canvas id="conversionChart"></canvas>
+  <button type="button" onclick="loadChartData()" style="margin-top: 15px; background-color: #4CAF50; color: white; border: none; border-radius: 4px; cursor: pointer;">
+    Actualizează Graficul din Istoric
+  </button>
+</div>
+
+<script>
+let myChart = null;
+
+async function actionPerformedConvert() {
+  const inputCelsius = document.getElementById('celsius').value;
+  if (inputCelsius === "") return;
+  try {
+    const response = await fetch('/api/convert?celsius=' + encodeURIComponent(inputCelsius));
+    if (!response.ok) {
+      throw new Error("Eroare la comunicarea cu serverul.");
+    }
+    const rezFromServer = await response.text();
+    document.getElementById('fahrenheit').value = rezFromServer;
+    loadChartData();
+  } catch (error) {
+    console.error("Eroare:", error);
+    document.getElementById('fahrenheit').value = "Eroare server";
+  }
+}
+
+function actionPerformedClear() {
+  document.getElementById('celsius').value = "";
+  document.getElementById('fahrenheit').value = "";
+}
+
+async function loadChartData() {
+  try {
+    const response = await fetch('/api/history');
+    if (!response.ok) {
+      throw new Error("Eroare la preluarea istoricului din baza de date.");
+    }
+    const historyData = await response.json();
+    const labels = historyData.map(item => `Conv #${item.id}`);
+    const celsiusValues = historyData.map(item => item.celsius);
+    const fahrenheitValues = historyData.map(item => item.fahrenheit);
+
+    const ctx = document.getElementById('conversionChart').getContext('2d');
+    if (myChart) {
+      myChart.destroy();
+    }
+
+    myChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: labels,
+        datasets: [
+          {
+            label: 'Celsius (°C)',
+            data: celsiusValues,
+            borderColor: 'rgb(75, 192, 192)',
+            backgroundColor: 'rgba(75, 192, 192, 0.2)',
+            tension: 0.1
+          },
+          {
+            label: 'Fahrenheit (°F)',
+            data: fahrenheitValues,
+            borderColor: 'rgb(255, 99, 132)',
+            backgroundColor: 'rgba(255, 99, 132, 0.2)',
+            tension: 0.1
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          title: {
+            display: true,
+            text: 'Evoluția Conversiilor Termice '
+          }
+        }
+      }
+    });
+  } catch (error) {
+    console.error("Eroare la generarea graficului:", error);
+  }
+}
+
+window.onload = loadChartData;
+</script>
+</body>
+</html>
